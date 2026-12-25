@@ -1,32 +1,29 @@
 import { NextRequest } from 'next/server';
-import { getSandboxIdFromCookies, isRequestAdminAuthorized } from '@/lib/server/session';
-import { getSandbox } from '@/lib/server/sandbox';
+import { prisma } from '@/lib/server/prisma';
+import { isRequestAdminAuthorized } from '@/lib/server/session';
+import { mapDbTestimonial } from '@/lib/server/data-service';
 import { jsonOk, jsonFail } from '@/lib/server/http';
 
-interface RouteContext {
-  params: Promise<{ id: string }>;
-}
-
-export async function POST(req: NextRequest, ctx: RouteContext) {
+export async function POST(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
   if (!(await isRequestAdminAuthorized())) {
     return jsonFail('Unauthorized', 401, 'UNAUTHORIZED');
   }
 
-  const { id } = await ctx.params;
-  const testimonialId = parseInt(id, 10);
-  const { sandboxId } = await getSandboxIdFromCookies();
-  const store = getSandbox(sandboxId);
+  const { id } = await context.params;
+  const tId = Number(id);
+  const existing = await prisma.testimonial.findUnique({ where: { id: tId } });
+  if (!existing) return jsonFail('Testimonial not found', 404, 'NOT_FOUND');
 
-  const item = store.testimonials.find((t) => t.id === testimonialId);
-  if (!item) {
-    return jsonFail('Testimonial not found', 404, 'NOT_FOUND');
-  }
-
-  item.published = !item.published;
+  const updated = await prisma.testimonial.update({
+    where: { id: tId },
+    data: { published: !existing.published },
+  });
 
   return jsonOk(
-    item,
-    `Review by "${item.name}" is now ${item.published ? 'published' : 'hidden'}.`
+    mapDbTestimonial(updated),
+    updated.published ? 'Testimonial is now visible on site.' : 'Testimonial hidden from site.'
   );
 }
-

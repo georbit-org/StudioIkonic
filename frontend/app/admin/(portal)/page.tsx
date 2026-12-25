@@ -17,7 +17,7 @@ import { useMockDb, Project } from '@/lib/mock/store';
 import { useFeedback } from '@/lib/mock/feedback';
 
 export default function AdminProjectsDashboard() {
-  const { state, toggleFeatured, deleteProject, upsertProject } = useMockDb();
+  const { state, toggleFeatured, deleteProject, upsertProject, uploadImage } = useMockDb();
   const { toast, confirm } = useFeedback();
 
   // Add project form state
@@ -29,36 +29,59 @@ export default function AdminProjectsDashboard() {
   const [area, setArea] = useState('3,500 sq ft');
   const [desc, setDesc] = useState('');
   const [coverUrl, setCoverUrl] = useState('/uploads/interior3.jpg');
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const featuredCount = state.projects.filter((p) => p.is_featured).length;
 
-  const handleCreateProject = (e: React.FormEvent) => {
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const url = await uploadImage(file);
+      setCoverUrl(url);
+      toast('Cover image uploaded', 'success');
+    } catch (err: any) {
+      toast(err.message || 'Image upload failed', 'error');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
       toast('Project title is required', 'error');
       return;
     }
+    setSaving(true);
+    try {
+      const created = await upsertProject({
+        title,
+        category,
+        location,
+        date,
+        budget,
+        area,
+        desc: desc || `${title} crafted with bespoke finishes and architectural detail.`,
+        cover_image: coverUrl,
+        is_featured: false,
+        status: 'Completed',
+      });
 
-    const created = upsertProject({
-      title,
-      category,
-      location,
-      date,
-      budget,
-      area,
-      desc: desc || `${title} crafted with bespoke finishes and architectural detail.`,
-      cover_image: coverUrl,
-      is_featured: false,
-      status: 'Completed',
-    });
-
-    toast(`Project "${created.title}" created successfully (demo)`, 'success');
-    setTitle('');
-    setDesc('');
+      toast(`Project "${created.title}" created successfully`, 'success');
+      setTitle('');
+      setDesc('');
+    } catch (err: any) {
+      toast(err.message || 'Failed to create project', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleToggleFeature = (project: Project) => {
-    const res = toggleFeatured(project.id);
+  const handleToggleFeature = async (project: Project) => {
+    const res = await toggleFeatured(project.id);
     if (res.success) {
       toast(res.message || 'Featured status updated', 'success');
     } else {
@@ -71,9 +94,13 @@ export default function AdminProjectsDashboard() {
       title: `Delete "${project.title}"?`,
       message: 'Are you sure you want to delete this project? It will be removed from your portfolio showcase.',
       confirmText: 'Delete Project',
-      onConfirm: () => {
-        deleteProject(project.id);
-        toast(`Project "${project.title}" deleted (demo)`, 'info');
+      onConfirm: async () => {
+        try {
+          await deleteProject(project.id);
+          toast(`Project "${project.title}" deleted`, 'info');
+        } catch (err: any) {
+          toast(err.message || 'Failed to delete project', 'error');
+        }
       },
     });
   };
@@ -104,9 +131,9 @@ export default function AdminProjectsDashboard() {
             style={{
               padding: '0.4rem 0.85rem',
               borderRadius: '8px',
-              backgroundColor: featuredCount >= 6 ? 'rgba(220, 53, 69, 0.1)' : 'rgba(212, 175, 55, 0.15)',
-              border: `1px solid ${featuredCount >= 6 ? '#fca5a5' : '#d4af37'}`,
-              color: featuredCount >= 6 ? '#dc2626' : '#856404',
+              backgroundColor: featuredCount >= 6 ? 'rgba(220, 53, 69, 0.1)' : 'rgba(201, 168, 76, 0.16)',
+              border: `1px solid ${featuredCount >= 6 ? '#fca5a5' : '#c9a84c'}`,
+              color: featuredCount >= 6 ? '#dc2626' : '#a07a2a',
               fontSize: '0.8rem',
               fontWeight: 700,
               display: 'flex',
@@ -126,15 +153,15 @@ export default function AdminProjectsDashboard() {
           backgroundColor: '#ffffff',
           borderRadius: '12px',
           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
-          borderTop: '4px solid #d4af37',
-          borderLeft: '1px solid rgba(0,0,0,0.06)',
-          borderRight: '1px solid rgba(0,0,0,0.06)',
-          borderBottom: '1px solid rgba(0,0,0,0.06)',
+          borderTop: '4px solid #c9a84c',
+          borderLeft: '1px solid rgba(201, 168, 76, 0.2)',
+          borderRight: '1px solid rgba(201, 168, 76, 0.2)',
+          borderBottom: '1px solid rgba(201, 168, 76, 0.2)',
           overflow: 'hidden',
         }}
       >
-        <div style={{ padding: '1.25rem 1.75rem', borderBottom: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Plus size={18} color="#d4af37" />
+        <div style={{ padding: '1.25rem 1.75rem', borderBottom: '1px solid #f0e6d0', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <Plus size={18} color="#c9a84c" />
           <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '1.2rem', fontWeight: 700, color: '#0f1e3c', margin: 0 }}>
             Add New Project
           </h2>
@@ -214,25 +241,39 @@ export default function AdminProjectsDashboard() {
           </div>
 
           <div style={{ marginTop: '1.25rem' }}>
-            <label style={labelStyle}>Cover Image (Choose or enter path)</label>
-            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+            <label style={labelStyle}>Cover Image (Upload or enter URL)</label>
+            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <input
                 type="text"
                 value={coverUrl}
                 onChange={(e) => setCoverUrl(e.target.value)}
-                style={{ ...inputStyle, flex: 1 }}
+                style={{ ...inputStyle, flex: 1, minWidth: '220px' }}
               />
-              <select
-                onChange={(e) => setCoverUrl(e.target.value)}
-                value={coverUrl}
-                style={{ ...inputStyle, width: 'auto', cursor: 'pointer' }}
+              <label
+                style={{
+                  padding: '0.65rem 1rem',
+                  borderRadius: '6px',
+                  border: '1.5px solid #c9a84c',
+                  backgroundColor: 'rgba(201, 168, 76, 0.14)',
+                  color: '#a07a2a',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  cursor: uploading ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                }}
               >
-                <option value="/uploads/interior0.jpg">Interior Sample 0</option>
-                <option value="/uploads/interior1.jpg">Interior Sample 1</option>
-                <option value="/uploads/interior2.jpg">Interior Sample 2</option>
-                <option value="/uploads/interior3.jpg">Interior Sample 3</option>
-                <option value="/uploads/interior4.jpg">Interior Sample 4</option>
-              </select>
+                <Upload size={14} />
+                <span>{uploading ? 'Uploading...' : 'Upload Image'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleCoverUpload}
+                  disabled={uploading}
+                  style={{ display: 'none' }}
+                />
+              </label>
             </div>
           </div>
 
@@ -250,22 +291,23 @@ export default function AdminProjectsDashboard() {
           <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
             <button
               type="submit"
+              disabled={saving}
               style={{
                 padding: '0.8rem 2rem',
                 borderRadius: '8px',
-                background: 'linear-gradient(135deg, #0f1e3c 0%, #1e40af 100%)',
+                background: 'linear-gradient(135deg, #0f1e3c 0%, #162444 100%)',
                 color: '#ffffff',
                 border: 'none',
                 fontWeight: 700,
                 fontSize: '0.95rem',
-                cursor: 'pointer',
+                cursor: saving ? 'not-allowed' : 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.5rem',
                 boxShadow: '0 4px 12px rgba(15, 30, 60, 0.2)',
               }}
             >
-              <Plus size={16} /> Create Project
+              <Plus size={16} /> {saving ? 'Creating...' : 'Create Project'}
             </button>
           </div>
         </form>
@@ -300,7 +342,7 @@ export default function AdminProjectsDashboard() {
 
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', minWidth: '650px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-            <thead style={{ backgroundColor: 'rgba(235, 222, 202, 0.4)', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
+            <thead style={{ backgroundColor: '#fdf6ec', borderBottom: '1px solid #f0e6d0', color: '#4a5568' }}>
               <tr>
                 <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700 }}>Project</th>
                 <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700 }}>Category & Location</th>
@@ -367,9 +409,9 @@ export default function AdminProjectsDashboard() {
                       style={{
                         padding: '0.35rem 0.75rem',
                         borderRadius: '9999px',
-                        border: project.is_featured ? '1px solid #d4af37' : '1px solid #cbd5e1',
-                        backgroundColor: project.is_featured ? 'rgba(212, 175, 55, 0.15)' : '#f8fafc',
-                        color: project.is_featured ? '#856404' : '#64748b',
+                        border: project.is_featured ? '1px solid #c9a84c' : '1px solid #e2d8c5',
+                        backgroundColor: project.is_featured ? 'rgba(201, 168, 76, 0.16)' : '#fdf6ec',
+                        color: project.is_featured ? '#a07a2a' : '#4a5568',
                         fontWeight: 700,
                         fontSize: '0.75rem',
                         cursor: 'pointer',
@@ -434,11 +476,11 @@ const inputStyle: React.CSSProperties = {
   width: '100%',
   padding: '0.65rem 0.85rem',
   borderRadius: '6px',
-  border: '1.5px solid #cbd5e1',
+  border: '1.5px solid #e2d8c5',
   fontSize: '0.88rem',
   fontFamily: "'Poppins', sans-serif",
   outline: 'none',
-  backgroundColor: '#ffffff',
+  backgroundColor: '#fefcf8',
 };
 
 const actionBtnStyle: React.CSSProperties = {

@@ -4,20 +4,18 @@ import Link from 'next/link';
 import Navbar from '../../../components/layout/Navbar';
 import Footer from '../../../components/layout/Footer';
 import ProjectCard from '../../../components/projects/ProjectCard';
-import { PROJECTS } from '@/lib/data';
+import { getAllProjects, getProjectById } from '@/lib/server/data-service';
 import { MapPin, Calendar, Building2, CheckCircle, Home, Phone, Mail, LayoutGrid } from 'lucide-react';
+
+export const dynamic = 'force-dynamic';
 
 interface Props {
   params: Promise<{ id: string }>;
 }
 
-export async function generateStaticParams() {
-  return PROJECTS.map((p) => ({ id: String(p.id) }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const project = PROJECTS.find((p) => p.id === Number(id));
+  const project = await getProjectById(Number(id));
   if (!project) return { title: 'Project Not Found' };
   return {
     title: `${project.title} — ${project.location}`,
@@ -27,10 +25,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProjectDetailPage({ params }: Props) {
   const { id } = await params;
-  const project = PROJECTS.find((p) => p.id === Number(id));
+  const project = await getProjectById(Number(id));
   if (!project) notFound();
 
-  const related = PROJECTS.filter((p) => p.category === project.category && p.id !== project.id).slice(0, 3);
+  const allProjects = await getAllProjects();
+  const related = allProjects.filter((p) => p.category === project.category && p.id !== project.id).slice(0, 3);
 
   const META_ITEMS = [
     { icon: MapPin,     label: 'Location',  value: project.location },

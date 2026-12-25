@@ -1,42 +1,36 @@
-import { getSandboxIdFromCookies, isRequestAdminAuthorized } from '@/lib/server/session';
-import { getSandbox } from '@/lib/server/sandbox';
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/server/prisma';
+import { isRequestAdminAuthorized } from '@/lib/server/session';
 import { jsonFail } from '@/lib/server/http';
-
-function escapeCsvCell(val: unknown): string {
-  if (val === null || val === undefined) return '""';
-  const str = String(val).replace(/"/g, '""');
-  return `"${str}"`;
-}
 
 export async function GET() {
   if (!(await isRequestAdminAuthorized())) {
     return jsonFail('Unauthorized', 401, 'UNAUTHORIZED');
   }
 
-  const { sandboxId } = await getSandboxIdFromCookies();
-  const store = getSandbox(sandboxId);
+  const leads = await prisma.lead.findMany({ orderBy: { createdAt: 'desc' } });
 
   const headers = ['ID', 'Date', 'Client Name', 'Phone', 'Email', 'Service', 'Budget', 'Status', 'Message'];
-  const rows = store.leads.map((lead) => [
-    escapeCsvCell(lead.id),
-    escapeCsvCell(lead.created_at),
-    escapeCsvCell(lead.name),
-    escapeCsvCell(lead.phone),
-    escapeCsvCell(lead.email),
-    escapeCsvCell(lead.service || ''),
-    escapeCsvCell(lead.budget || ''),
-    escapeCsvCell(lead.status),
-    escapeCsvCell(lead.message),
+  const rows = leads.map((l) => [
+    String(l.id),
+    `"${l.createdAt.toISOString().replace('T', ' ').substring(0, 16)}"`,
+    `"${l.name.replace(/"/g, '""')}"`,
+    `"${l.phone}"`,
+    `"${(l.email || '').replace(/"/g, '""')}"`,
+    `"${(l.service || '').replace(/"/g, '""')}"`,
+    `"${(l.budget || '').replace(/"/g, '""')}"`,
+    `"${l.status}"`,
+    `"${(l.message || '').replace(/"/g, '""')}"`,
   ]);
 
   const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
+  const filename = `iconic_design_leads_${new Date().toISOString().split('T')[0]}.csv`;
 
-  return new Response(csvContent, {
+  return new NextResponse(csvContent, {
     status: 200,
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="studioikonic_leads_export.csv"',
+      'Content-Disposition': `attachment; filename="${filename}"`,
     },
   });
 }
-

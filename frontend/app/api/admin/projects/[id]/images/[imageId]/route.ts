@@ -1,30 +1,30 @@
 import { NextRequest } from 'next/server';
-import { getSandboxIdFromCookies, isRequestAdminAuthorized } from '@/lib/server/session';
-import { getSandbox } from '@/lib/server/sandbox';
+import { prisma } from '@/lib/server/prisma';
+import { isRequestAdminAuthorized } from '@/lib/server/session';
 import { jsonOk, jsonFail } from '@/lib/server/http';
 
-interface RouteContext {
-  params: Promise<{ id: string; imageId: string }>;
-}
-
-export async function DELETE(req: NextRequest, ctx: RouteContext) {
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string; imageId: string }> }
+) {
   if (!(await isRequestAdminAuthorized())) {
     return jsonFail('Unauthorized', 401, 'UNAUTHORIZED');
   }
 
-  const { id, imageId } = await ctx.params;
-  const projectId = parseInt(id, 10);
-  const imgId = parseInt(imageId, 10);
-  const { sandboxId } = await getSandboxIdFromCookies();
-  const store = getSandbox(sandboxId);
+  const { id, imageId } = await context.params;
+  const projectId = Number(id);
+  const imgId = Number(imageId);
 
-  const project = store.projects.find((p) => p.id === projectId);
-  if (!project) {
-    return jsonFail('Project not found', 404, 'NOT_FOUND');
+  if (Number.isNaN(projectId) || Number.isNaN(imgId)) {
+    return jsonFail('Invalid ID', 400);
   }
 
-  project.gallery = project.gallery.filter((g) => g.id !== imgId);
-
-  return jsonOk({ imageId: imgId }, 'Gallery image deleted successfully.');
+  try {
+    await prisma.projectImage.deleteMany({
+      where: { id: imgId, projectId },
+    });
+    return jsonOk({ deletedImageId: imgId }, 'Gallery image removed.');
+  } catch {
+    return jsonFail('Gallery image not found', 404, 'NOT_FOUND');
+  }
 }
-

@@ -1,7 +1,14 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { PROJECTS as INITIAL_PROJECTS, TESTIMONIALS as INITIAL_TESTIMONIALS, SITE as INITIAL_SITE, INITIAL_LEADS, Lead } from '@/lib/data';
+import {
+  PROJECTS as INITIAL_PROJECTS,
+  TESTIMONIALS as INITIAL_TESTIMONIALS,
+  SITE as INITIAL_SITE,
+  FOUNDER as INITIAL_FOUNDER,
+  SERVICES as INITIAL_SERVICES,
+  Lead,
+} from '@/lib/data';
 import { api } from '@/lib/client/api';
 
 export type { Lead };
@@ -29,7 +36,15 @@ export interface Testimonial {
   name: string;
   role: string;
   initials: string;
+  avatar_url?: string | null;
   published?: boolean;
+}
+
+export interface ServiceItem {
+  icon: string;
+  title: string;
+  desc: string;
+  color: string;
 }
 
 export interface SiteSettings {
@@ -44,262 +59,292 @@ export interface SiteSettings {
   instagram: string;
   facebook: string;
   linkedin: string;
+  stat1_value: string;
+  stat1_label: string;
+  stat2_value: string;
+  stat2_label: string;
+  stat3_value: string;
+  stat3_label: string;
+  stat4_value: string;
+  stat4_label: string;
+  founder_name: string;
+  founder_title: string;
+  founder_phone: string;
+  founder_email: string;
+  founder_location: string;
+  founder_image: string;
+  hero_badge: string;
+  hero_title: string;
+  hero_desc: string;
+  about_subtitle: string;
+  about_desc1: string;
+  about_desc2: string;
+  about_bullet1: string;
+  about_bullet2: string;
+  about_bullet3: string;
+  services: ServiceItem[];
 }
 
-export interface MockDbState {
+export interface DbState {
   projects: Project[];
   testimonials: Testimonial[];
   leads: Lead[];
   settings: SiteSettings;
 }
 
-const STORAGE_KEY = 'ikonic_demo_db_v2';
-
-function getInitialState(): MockDbState {
+function getDefaultSettings(): SiteSettings {
   return {
-    projects: INITIAL_PROJECTS.map((p) => ({ ...p })),
-    testimonials: INITIAL_TESTIMONIALS.map((t) => ({ ...t, published: true })),
-    leads: [...INITIAL_LEADS],
-    settings: { ...INITIAL_SITE },
+    ...INITIAL_SITE,
+    stat1_value: '100+',
+    stat1_label: 'Projects Delivered',
+    stat2_value: '25',
+    stat2_label: 'Years of Mastery',
+    stat3_value: '50+',
+    stat3_label: 'Expert Designers',
+    stat4_value: '99%',
+    stat4_label: 'Client Satisfaction',
+    founder_name: INITIAL_FOUNDER.name,
+    founder_title: INITIAL_FOUNDER.title,
+    founder_phone: INITIAL_SITE.phone,
+    founder_email: INITIAL_SITE.email,
+    founder_location: INITIAL_SITE.location,
+    founder_image: INITIAL_FOUNDER.image,
+    hero_badge: "India's Premier Interior Designers",
+    hero_title: 'Crafting Iconic Interiors',
+    hero_desc:
+      'With over 25 years of experience, Iconic Design delivers premium interior design, luxury decoration, and bespoke residential environments tailored to your lifestyle.',
+    about_subtitle: 'Your Trusted Design Partner',
+    about_desc1: INITIAL_FOUNDER.bio1,
+    about_desc2: INITIAL_FOUNDER.bio2,
+    about_bullet1: 'Bespoke Furniture & Curated Materials',
+    about_bullet2: 'End-to-End Space Planning & Execution',
+    about_bullet3: 'Master Craftsmanship with Guaranteed Timelines',
+    services: INITIAL_SERVICES,
   };
 }
 
-interface MockDbContextType {
-  state: MockDbState;
+function getInitialState(): DbState {
+  return {
+    projects: INITIAL_PROJECTS.map((p) => ({ ...p })),
+    testimonials: INITIAL_TESTIMONIALS.map((t) => ({ ...t, published: true })),
+    leads: [],
+    settings: getDefaultSettings(),
+  };
+}
+
+interface DbContextType {
+  state: DbState;
   isLoaded: boolean;
-  toggleFeatured: (id: number) => { success: boolean; message?: string };
-  deleteProject: (id: number) => void;
-  upsertProject: (project: Partial<Project> & { id?: number }) => Project;
-  toggleTestimonial: (id: number) => void;
-  deleteTestimonial: (id: number) => void;
-  reorderTestimonial: (id: number, direction: 'up' | 'down') => void;
-  upsertTestimonial: (testimonial: Partial<Testimonial> & { id?: number }) => Testimonial;
-  addLead: (lead: Omit<Lead, 'id' | 'created_at'>) => Lead;
-  deleteLead: (id: string | number) => void;
-  updateSettings: (newSettings: Partial<SiteSettings>) => void;
-  resetDb: () => void;
+  loadPublicData: () => Promise<void>;
+  loadAdminData: () => Promise<void>;
+  uploadImage: (file: File) => Promise<string>;
+  toggleFeatured: (id: number) => Promise<{ success: boolean; message?: string }>;
+  deleteProject: (id: number) => Promise<void>;
+  upsertProject: (project: Partial<Project> & { id?: number }) => Promise<Project>;
+  toggleTestimonial: (id: number) => Promise<void>;
+  deleteTestimonial: (id: number) => Promise<void>;
+  reorderTestimonial: (id: number, direction: 'up' | 'down') => Promise<void>;
+  upsertTestimonial: (testimonial: Partial<Testimonial> & { id?: number }) => Promise<Testimonial>;
+  addLead: (lead: Omit<Lead, 'id' | 'created_at'>) => Promise<Lead>;
+  updateLeadStatus: (id: string | number, status: 'new' | 'contacted' | 'scheduled') => Promise<void>;
+  deleteLead: (id: string | number) => Promise<void>;
+  updateSettings: (newSettings: Partial<SiteSettings>) => Promise<void>;
   exportLeadsCsv: () => void;
 }
 
-const MockDbContext = createContext<MockDbContextType | null>(null);
+const MockDbContext = createContext<DbContextType | null>(null);
 
 export function MockDbProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<MockDbState>(getInitialState);
+  const [state, setState] = useState<DbState>(getInitialState);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  useEffect(() => {
+  const loadPublicData = useCallback(async () => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.projects && parsed.testimonials && parsed.leads && parsed.settings) {
-          setState(parsed);
-        }
+      const res = await api.get<{
+        settings: SiteSettings;
+        projects: Project[];
+        testimonials: Testimonial[];
+      }>('/api/public/site');
+      if (res.data) {
+        setState((prev) => ({
+          ...prev,
+          settings: res.data.settings || prev.settings,
+          projects: Array.isArray(res.data.projects) ? res.data.projects : prev.projects,
+          testimonials: Array.isArray(res.data.testimonials) ? res.data.testimonials : prev.testimonials,
+        }));
       }
     } catch {
-      // Fallback to initial
+      // Keep initial fallback if DB is not yet seeded
+    } finally {
+      setIsLoaded(true);
     }
-    setIsLoaded(true);
   }, []);
 
-  const saveState = useCallback((newState: MockDbState) => {
-    setState(newState);
+  const loadAdminData = useCallback(async () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(newState));
-    } catch {
-      // ignore
+      const [projRes, testRes, leadsRes, settingsRes] = await Promise.all([
+        api.get<{ projects: Project[] }>('/api/admin/projects'),
+        api.get<Testimonial[]>('/api/admin/testimonials'),
+        api.get<Lead[]>('/api/admin/leads'),
+        api.get<SiteSettings>('/api/admin/settings'),
+      ]);
+
+      setState({
+        projects: projRes.data?.projects || [],
+        testimonials: testRes.data || [],
+        leads: leadsRes.data || [],
+        settings: settingsRes.data || getDefaultSettings(),
+      });
+    } catch (err) {
+      console.error('Failed to load admin data:', err);
+    } finally {
+      setIsLoaded(true);
     }
   }, []);
 
-  const toggleFeatured = useCallback((id: number) => {
-    const project = state.projects.find((p) => p.id === id);
-    if (!project) return { success: false, message: 'Project not found' };
+  useEffect(() => {
+    loadPublicData();
+  }, [loadPublicData]);
 
-    const currentFeatured = state.projects.filter((p) => p.is_featured);
-    if (!project.is_featured && currentFeatured.length >= 6) {
-      return {
-        success: false,
-        message: 'Cannot feature more than 6 projects on homepage. Please unfeature another project first.',
-      };
+  const uploadImage = useCallback(async (file: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await api.post<{ url: string }>('/api/admin/upload', formData);
+    return res.data.url;
+  }, []);
+
+  const toggleFeatured = useCallback(async (id: number) => {
+    try {
+      const res = await api.post<Project>(`/api/admin/projects/${id}/feature`);
+      setState((prev) => ({
+        ...prev,
+        projects: prev.projects.map((p) => (p.id === id ? res.data : p)),
+      }));
+      return { success: true, message: res.message };
+    } catch (err: any) {
+      return { success: false, message: err.message || 'Cannot toggle featured status' };
     }
+  }, []);
 
-    const updatedProjects = state.projects.map((p) =>
-      p.id === id ? { ...p, is_featured: !p.is_featured } : p
-    );
-    saveState({ ...state, projects: updatedProjects });
+  const deleteProject = useCallback(async (id: number) => {
+    await api.delete(`/api/admin/projects/${id}`);
+    setState((prev) => ({
+      ...prev,
+      projects: prev.projects.filter((p) => p.id !== id),
+    }));
+  }, []);
 
-    api.post(`/api/admin/projects/${id}/feature`).catch(() => {});
-
-    return {
-      success: true,
-      message: !project.is_featured ? `"${project.title}" is now featured on homepage.` : `"${project.title}" unfeatured.`,
-    };
-  }, [state, saveState]);
-
-  const deleteProject = useCallback((id: number) => {
-    const updated = state.projects.filter((p) => p.id !== id);
-    saveState({ ...state, projects: updated });
-    api.delete(`/api/admin/projects/${id}`).catch(() => {});
-  }, [state, saveState]);
-
-  const upsertProject = useCallback((data: Partial<Project> & { id?: number }) => {
-    let saved: Project;
-    if (data.id && state.projects.some((p) => p.id === data.id)) {
-      saved = {
-        ...(state.projects.find((p) => p.id === data.id)!),
-        ...data,
-      } as Project;
-      const updated = state.projects.map((p) => (p.id === data.id ? saved : p));
-      saveState({ ...state, projects: updated });
-      api.put(`/api/admin/projects/${data.id}`, saved).catch(() => {});
+  const upsertProject = useCallback(async (data: Partial<Project> & { id?: number }): Promise<Project> => {
+    if (data.id) {
+      const res = await api.put<Project>(`/api/admin/projects/${data.id}`, data);
+      setState((prev) => ({
+        ...prev,
+        projects: prev.projects.map((p) => (p.id === data.id ? res.data : p)),
+      }));
+      return res.data;
     } else {
-      const newId = Math.max(...state.projects.map((p) => p.id), 0) + 1;
-      saved = {
-        id: newId,
-        title: data.title || 'Untitled Project',
-        location: data.location || 'Gurgaon, Haryana',
-        date: data.date || String(new Date().getFullYear()),
-        category: data.category || 'Residential',
-        status: data.status || 'Completed',
-        budget: data.budget || '₹50L',
-        area: data.area || '3,000 sq ft',
-        desc: data.desc || 'Bespoke interior design project crafted by Iconic Design.',
-        cover_image: data.cover_image || '/uploads/interior1.jpg',
-        gallery: data.gallery || ['/uploads/interior1.jpg', '/uploads/interior2.jpg'],
-        is_featured: Boolean(data.is_featured),
-        highlights: data.highlights || ['Luxury Finishes', 'Custom Millwork'],
-      };
-      saveState({ ...state, projects: [saved, ...state.projects] });
-      api.post('/api/admin/projects', saved).catch(() => {});
+      const res = await api.post<Project>('/api/admin/projects', data);
+      setState((prev) => ({
+        ...prev,
+        projects: [res.data, ...prev.projects],
+      }));
+      return res.data;
     }
-    return saved;
-  }, [state, saveState]);
+  }, []);
 
-  const toggleTestimonial = useCallback((id: number) => {
-    const updated = state.testimonials.map((t) =>
-      t.id === id ? { ...t, published: !(t.published !== false) } : t
-    );
-    saveState({ ...state, testimonials: updated });
-    api.post(`/api/admin/testimonials/${id}/toggle`).catch(() => {});
-  }, [state, saveState]);
+  const toggleTestimonial = useCallback(async (id: number) => {
+    const res = await api.post<Testimonial>(`/api/admin/testimonials/${id}/toggle`);
+    setState((prev) => ({
+      ...prev,
+      testimonials: prev.testimonials.map((t) => (t.id === id ? res.data : t)),
+    }));
+  }, []);
 
-  const deleteTestimonial = useCallback((id: number) => {
-    const updated = state.testimonials.filter((t) => t.id !== id);
-    saveState({ ...state, testimonials: updated });
-    api.delete(`/api/admin/testimonials/${id}`).catch(() => {});
-  }, [state, saveState]);
+  const deleteTestimonial = useCallback(async (id: number) => {
+    await api.delete(`/api/admin/testimonials/${id}`);
+    setState((prev) => ({
+      ...prev,
+      testimonials: prev.testimonials.filter((t) => t.id !== id),
+    }));
+  }, []);
 
-  const reorderTestimonial = useCallback((id: number, direction: 'up' | 'down') => {
-    const index = state.testimonials.findIndex((t) => t.id === id);
-    if (index === -1) return;
-    if (direction === 'up' && index === 0) return;
-    if (direction === 'down' && index === state.testimonials.length - 1) return;
-
-    const list = [...state.testimonials];
-    const targetIdx = direction === 'up' ? index - 1 : index + 1;
-    const temp = list[index];
-    list[index] = list[targetIdx];
-    list[targetIdx] = temp;
-    saveState({ ...state, testimonials: list });
-    api.post('/api/admin/testimonials/reorder', { id, direction }).catch(() => {});
-  }, [state, saveState]);
-
-  const upsertTestimonial = useCallback((data: Partial<Testimonial> & { id?: number }) => {
-    let saved: Testimonial;
-    if (data.id && state.testimonials.some((t) => t.id === data.id)) {
-      saved = {
-        ...(state.testimonials.find((t) => t.id === data.id)!),
-        ...data,
-      } as Testimonial;
-      const updated = state.testimonials.map((t) => (t.id === data.id ? saved : t));
-      saveState({ ...state, testimonials: updated });
-      api.put(`/api/admin/testimonials/${data.id}`, saved).catch(() => {});
-    } else {
-      const newId = Math.max(...state.testimonials.map((t) => t.id), 0) + 1;
-      const initials = (data.name || 'Client')
-        .split(' ')
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase();
-      saved = {
-        id: newId,
-        stars: data.stars || 5,
-        text: data.text || 'Flawless design and execution.',
-        name: data.name || 'New Client',
-        role: data.role || 'Homeowner, Gurgaon',
-        initials: data.initials || initials,
-        published: true,
-      };
-      saveState({ ...state, testimonials: [saved, ...state.testimonials] });
-      api.post('/api/admin/testimonials', saved).catch(() => {});
+  const reorderTestimonial = useCallback(async (id: number, direction: 'up' | 'down') => {
+    const res = await api.post<Testimonial[]>('/api/admin/testimonials/reorder', { id, direction });
+    if (Array.isArray(res.data)) {
+      setState((prev) => ({
+        ...prev,
+        testimonials: res.data,
+      }));
     }
-    return saved;
-  }, [state, saveState]);
+  }, []);
 
-  const addLead = useCallback((leadData: Omit<Lead, 'id' | 'created_at'>) => {
-    const newLead: Lead = {
-      ...leadData,
-      id: Date.now(),
-      created_at: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      status: 'new',
-    };
-    saveState({ ...state, leads: [newLead, ...state.leads] });
-    api.post('/api/contact', leadData).catch(() => {});
-    return newLead;
-  }, [state, saveState]);
+  const upsertTestimonial = useCallback(
+    async (data: Partial<Testimonial> & { id?: number }): Promise<Testimonial> => {
+      if (data.id) {
+        const res = await api.put<Testimonial>(`/api/admin/testimonials/${data.id}`, data);
+        setState((prev) => ({
+          ...prev,
+          testimonials: prev.testimonials.map((t) => (t.id === data.id ? res.data : t)),
+        }));
+        return res.data;
+      } else {
+        const res = await api.post<Testimonial>('/api/admin/testimonials', data);
+        setState((prev) => ({
+          ...prev,
+          testimonials: [...prev.testimonials, res.data],
+        }));
+        return res.data;
+      }
+    },
+    []
+  );
 
-  const deleteLead = useCallback((id: string | number) => {
-    const updated = state.leads.filter((l) => String(l.id) !== String(id));
-    saveState({ ...state, leads: updated });
-    api.delete(`/api/admin/leads/${id}`).catch(() => {});
-  }, [state, saveState]);
+  const addLead = useCallback(async (leadData: Omit<Lead, 'id' | 'created_at'>): Promise<Lead> => {
+    const res = await api.post<{ lead: Lead }>('/api/contact', leadData);
+    const savedLead = res.data.lead;
+    setState((prev) => ({
+      ...prev,
+      leads: [savedLead, ...prev.leads],
+    }));
+    return savedLead;
+  }, []);
 
-  const updateSettings = useCallback((newSettings: Partial<SiteSettings>) => {
-    saveState({
-      ...state,
-      settings: { ...state.settings, ...newSettings },
-    });
-    api.put('/api/admin/settings', newSettings).catch(() => {});
-  }, [state, saveState]);
+  const updateLeadStatus = useCallback(async (id: string | number, status: 'new' | 'contacted' | 'scheduled') => {
+    const res = await api.put<Lead>(`/api/admin/leads/${id}`, { status });
+    setState((prev) => ({
+      ...prev,
+      leads: prev.leads.map((l) => (String(l.id) === String(id) ? res.data : l)),
+    }));
+  }, []);
 
-  const resetDb = useCallback(() => {
-    const fresh = getInitialState();
-    saveState(fresh);
-    api.post('/api/admin/reset').catch(() => {});
-  }, [saveState]);
+  const deleteLead = useCallback(async (id: string | number) => {
+    await api.delete(`/api/admin/leads/${id}`);
+    setState((prev) => ({
+      ...prev,
+      leads: prev.leads.filter((l) => String(l.id) !== String(id)),
+    }));
+  }, []);
+
+  const updateSettings = useCallback(async (newSettings: Partial<SiteSettings>) => {
+    const res = await api.put<SiteSettings>('/api/admin/settings', newSettings);
+    setState((prev) => ({
+      ...prev,
+      settings: res.data,
+    }));
+  }, []);
 
   const exportLeadsCsv = useCallback(() => {
-    const headers = ['ID', 'Date', 'Client Name', 'Phone', 'Email', 'Service', 'Budget', 'Status', 'Message'];
-    const rows = state.leads.map((l) => [
-      String(l.id),
-      `"${l.created_at}"`,
-      `"${l.name.replace(/"/g, '""')}"`,
-      `"${l.phone}"`,
-      `"${l.email || ''}"`,
-      `"${(l.service || '').replace(/"/g, '""')}"`,
-      `"${(l.budget || '').replace(/"/g, '""')}"`,
-      `"${l.status}"`,
-      `"${(l.message || '').replace(/"/g, '""')}"`,
-    ]);
-
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `iconic_design_leads_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }, [state.leads]);
+    window.location.href = '/api/admin/leads/export';
+  }, []);
 
   return (
     <MockDbContext.Provider
       value={{
         state,
         isLoaded,
+        loadPublicData,
+        loadAdminData,
+        uploadImage,
         toggleFeatured,
         deleteProject,
         upsertProject,
@@ -308,9 +353,9 @@ export function MockDbProvider({ children }: { children: React.ReactNode }) {
         reorderTestimonial,
         upsertTestimonial,
         addLead,
+        updateLeadStatus,
         deleteLead,
         updateSettings,
-        resetDb,
         exportLeadsCsv,
       }}
     >

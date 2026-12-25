@@ -1,42 +1,44 @@
 import { NextRequest } from 'next/server';
-import { getSandboxIdFromCookies, isRequestAdminAuthorized } from '@/lib/server/session';
-import { getSandbox } from '@/lib/server/sandbox';
+import { prisma } from '@/lib/server/prisma';
+import { isRequestAdminAuthorized } from '@/lib/server/session';
+import { mapDbProject } from '@/lib/server/data-service';
 import { jsonOk, jsonFail } from '@/lib/server/http';
 
-interface RouteContext {
-  params: Promise<{ id: string }>;
-}
-
-export async function POST(req: NextRequest, ctx: RouteContext) {
+export async function POST(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
   if (!(await isRequestAdminAuthorized())) {
     return jsonFail('Unauthorized', 401, 'UNAUTHORIZED');
   }
 
-  const { id } = await ctx.params;
-  const projectId = parseInt(id, 10);
-  const { sandboxId } = await getSandboxIdFromCookies();
-  const store = getSandbox(sandboxId);
+  const { id } = await context.params;
+  const projectId = Number(id);
+  if (Number.isNaN(projectId)) return jsonFail('Invalid project ID', 400);
 
-  const project = store.projects.find((p) => p.id === projectId);
-  if (!project) {
-    return jsonFail('Project not found', 404, 'NOT_FOUND');
+  const project = await prisma.project.findUnique({ where: { id: projectId } });
+  if (!project) return jsonFail('Project not found', 404, 'NOT_FOUND');
+
+  if (!project.isFeatured) {
+    const featuredCount = await prisma.project.count({ where: { isFeatured: true } });
+    if (featuredCount >= 6) {
+      return jsonFail(
+        'Cannot feature more than 6 projects on homepage. Please unfeature another project first.',
+        400,
+        'MAX_FEATURED_REACHED'
+      );
+    }
   }
 
-  const currentFeatured = store.projects.filter((p) => p.is_featured);
-  if (!project.is_featured && currentFeatured.length >= 6) {
-    return jsonFail(
-      'Maximum 6 projects can be featured on homepage. Please unfeature another project first.',
-      409,
-      'FEATURED_LIMIT'
-    );
-  }
+  const updated = await prisma.project.update({
+    where: { id: projectId },
+    data: { isFeatured: !project.isFeatured },
+    include: { images: { orderBy: { sortOrder: 'asc' } } },
+  });
 
-  project.is_featured = !project.is_featured;
+  const msg = updated.isFeatured
+    ? `"${updated.title}" is now featured on homepage.`
+    : `"${updated.title}" unfeatured.`;
 
-  const msg = project.is_featured
-    ? `"${project.title}" is now featured on homepage.`
-    : `"${project.title}" has been unfeatured.`;
-
-  return jsonOk(project, msg);
+  return jsonOk(mapDbProject(updated), msg);
 }
-

@@ -1,15 +1,15 @@
 import { NextRequest } from 'next/server';
-import { getSandboxIdFromCookies, setSandboxCookie } from '@/lib/server/session';
-import { getSandbox } from '@/lib/server/sandbox';
-import { jsonOk, jsonFail } from '@/lib/server/http';
-import { Lead } from '@/lib/server/types';
+import { prisma } from '@/lib/server/prisma';
+import { sendLeadNotificationEmail } from '@/lib/server/email';
+import { jsonFail, jsonOk } from '@/lib/server/http';
 
 export async function POST(req: NextRequest) {
   try {
     let name = '';
     let phone = '';
     let email = '';
-    let service = '';
+    let service = 'Residential';
+    let budget = 'Flexible';
     let message = '';
 
     const contentType = req.headers.get('content-type') || '';
@@ -19,6 +19,7 @@ export async function POST(req: NextRequest) {
       phone = body.phone?.trim() || '';
       email = body.email?.trim() || '';
       service = body.service?.trim() || 'Residential';
+      budget = body.budget?.trim() || 'Flexible';
       message = body.message?.trim() || '';
     } else {
       const formData = await req.formData();
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
       phone = (formData.get('phone') as string)?.trim() || '';
       email = (formData.get('email') as string)?.trim() || '';
       service = (formData.get('service') as string)?.trim() || 'Residential';
+      budget = (formData.get('budget') as string)?.trim() || 'Flexible';
       message = (formData.get('message') as string)?.trim() || '';
     }
 
@@ -36,35 +38,43 @@ export async function POST(req: NextRequest) {
       return jsonFail('Your phone number is required.', 400, 'VALIDATION_ERROR');
     }
 
-    const { sandboxId, isNew } = await getSandboxIdFromCookies();
-    const store = getSandbox(sandboxId);
+    const createdLead = await prisma.lead.create({
+      data: {
+        name,
+        phone,
+        email,
+        service,
+        budget,
+        message,
+        status: 'new',
+      },
+    });
 
-    const newLead: Lead = {
-      id: Date.now(),
-      name,
-      phone,
-      email,
-      service,
-      budget: 'Flexible',
-      message,
-      created_at: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      status: 'new',
-    };
-
-    store.leads.unshift(newLead);
-
-    const res = jsonOk(
-      { lead: newLead, emailNotified: true },
-      'Thank you! Your enquiry has been received. Shakir Ali will contact you shortly.'
+    const settings = await prisma.siteSettings.findUnique({ where: { id: 1 } });
+    const emailNotified = await sendLeadNotificationEmail(
+      { name, phone, email, service, budget, message },
+      settings?.email
     );
 
-    if (isNew) {
-      setSandboxCookie(res, sandboxId);
-    }
-
-    return res;
+    return jsonOk(
+      {
+        lead: {
+          id: createdLead.id,
+          name: createdLead.name,
+          phone: createdLead.phone,
+          email: createdLead.email,
+          service: createdLead.service,
+          budget: createdLead.budget,
+          message: createdLead.message,
+          status: createdLead.status,
+          created_at: createdLead.createdAt.toISOString().replace('T', ' ').substring(0, 16),
+        },
+        emailNotified,
+      },
+      'Thank you! Your enquiry has been received. Our team will contact you shortly.'
+    );
   } catch (error) {
+    console.error('Contact form error:', error);
     return jsonFail('Failed to process enquiry. Please try again.', 500, 'SERVER_ERROR');
   }
 }
-

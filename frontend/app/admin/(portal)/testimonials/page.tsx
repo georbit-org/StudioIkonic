@@ -26,24 +26,28 @@ export default function AdminTestimonialsPage() {
   const [stars, setStars] = useState(5);
   const [text, setText] = useState('');
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !text.trim()) {
       toast('Client name and review text are required', 'error');
       return;
     }
 
-    upsertTestimonial({
-      name,
-      role,
-      stars,
-      text,
-      published: true,
-    });
+    try {
+      await upsertTestimonial({
+        name,
+        role,
+        stars,
+        text,
+        published: true,
+      });
 
-    toast(`Review from "${name}" added successfully (demo)`, 'success');
-    setName('');
-    setText('');
+      toast(`Review from "${name}" added successfully`, 'success');
+      setName('');
+      setText('');
+    } catch (err: any) {
+      toast(err.message || 'Failed to add review', 'error');
+    }
   };
 
   const handleDelete = (item: Testimonial) => {
@@ -51,17 +55,25 @@ export default function AdminTestimonialsPage() {
       title: `Delete Review by "${item.name}"?`,
       message: 'This testimonial will be removed from your website marquee and trust section.',
       confirmText: 'Delete Review',
-      onConfirm: () => {
-        deleteTestimonial(item.id);
-        toast(`Review by "${item.name}" deleted (demo)`, 'info');
+      onConfirm: async () => {
+        try {
+          await deleteTestimonial(item.id);
+          toast(`Review by "${item.name}" deleted`, 'info');
+        } catch (err: any) {
+          toast(err.message || 'Failed to delete review', 'error');
+        }
       },
     });
   };
 
-  const handleToggle = (item: Testimonial) => {
-    toggleTestimonial(item.id);
-    const newStatus = item.published !== false ? 'hidden' : 'published';
-    toast(`Review by "${item.name}" is now ${newStatus} (demo)`, 'success');
+  const handleToggle = async (item: Testimonial) => {
+    try {
+      await toggleTestimonial(item.id);
+      const newStatus = item.published !== false ? 'hidden' : 'published';
+      toast(`Review by "${item.name}" is now ${newStatus}`, 'success');
+    } catch (err: any) {
+      toast(err.message || 'Failed to update review visibility', 'error');
+    }
   };
 
   return (
@@ -90,15 +102,15 @@ export default function AdminTestimonialsPage() {
           backgroundColor: '#ffffff',
           borderRadius: '12px',
           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
-          borderTop: '4px solid #d4af37',
-          borderLeft: '1px solid rgba(0,0,0,0.06)',
-          borderRight: '1px solid rgba(0,0,0,0.06)',
-          borderBottom: '1px solid rgba(0,0,0,0.06)',
+          borderTop: '4px solid #c9a84c',
+          borderLeft: '1px solid rgba(201, 168, 76, 0.2)',
+          borderRight: '1px solid rgba(201, 168, 76, 0.2)',
+          borderBottom: '1px solid rgba(201, 168, 76, 0.2)',
           overflow: 'hidden',
         }}
       >
-        <div style={{ padding: '1.25rem 1.75rem', borderBottom: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Plus size={18} color="#d4af37" />
+        <div style={{ padding: '1.25rem 1.75rem', borderBottom: '1px solid #f0e6d0', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <Plus size={18} color="#c9a84c" />
           <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '1.2rem', fontWeight: 700, color: '#0f1e3c', margin: 0 }}>
             Add New Testimonial
           </h2>
@@ -161,7 +173,7 @@ export default function AdminTestimonialsPage() {
               style={{
                 padding: '0.8rem 2rem',
                 borderRadius: '8px',
-                background: 'linear-gradient(135deg, #0f1e3c 0%, #1e40af 100%)',
+                background: 'linear-gradient(135deg, #0f1e3c 0%, #162444 100%)',
                 color: '#ffffff',
                 border: 'none',
                 fontWeight: 700,
@@ -332,11 +344,11 @@ const inputStyle: React.CSSProperties = {
   width: '100%',
   padding: '0.65rem 0.85rem',
   borderRadius: '6px',
-  border: '1.5px solid #cbd5e1',
+  border: '1.5px solid #e2d8c5',
   fontSize: '0.88rem',
   fontFamily: "'Poppins', sans-serif",
   outline: 'none',
-  backgroundColor: '#ffffff',
+  backgroundColor: '#fefcf8',
 };
 
 const btnStyle: React.CSSProperties = {

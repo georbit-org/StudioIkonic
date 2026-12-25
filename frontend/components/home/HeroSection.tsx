@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { useMockDb } from '@/lib/mock/store';
 import {
   ChevronLeft,
   ChevronRight,
@@ -69,6 +70,8 @@ function AnimatedCounter({ target, suffix = '' }: { target: number; suffix?: str
 }
 
 export default function HeroSection() {
+  const { state } = useMockDb();
+  const s = state.settings;
   const [current, setCurrent] = useState(0);
   const [transitioning, setTransitioning] = useState(false);
 
@@ -191,7 +194,7 @@ export default function HeroSection() {
                 textShadow: '0 2px 8px rgba(0,0,0,0.7)',
               }}
             >
-              India&apos;s Premier Interior Designers
+              {s.hero_badge}
             </span>
           </div>
 
@@ -208,7 +211,7 @@ export default function HeroSection() {
               textShadow: '0 3px 18px rgba(0, 0, 0, 0.8)',
             }}
           >
-            Crafting <span style={{ color: 'var(--gold-light)' }}>Iconic</span><br />Interiors
+            {s.hero_title}
           </h1>
 
           {/* Description (Minimized a Bit, Clean Sans Font) */}
@@ -224,8 +227,7 @@ export default function HeroSection() {
               maxWidth: '500px',
             }}
           >
-            With over 25 years of experience, Iconic Design delivers premium interior design,
-            luxury decoration, and bespoke residential environments tailored to your lifestyle.
+            {s.hero_desc}
           </p>
 
           {/* Action Buttons: Both transparent 2px solid white borders with color fill on hover */}
@@ -256,7 +258,7 @@ export default function HeroSection() {
             </a>
 
             <a
-              href="tel:+919811685628"
+              href={`tel:${s.phoneClean}`}
               style={{
                 background: 'transparent',
                 border: '2px solid #FFFFFF',

@@ -5,14 +5,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
-  FolderKanban,
   MessageSquareQuote,
   Inbox,
   Settings,
   ExternalLink,
   LogOut,
-  RotateCcw,
-  Sparkles,
+  ShieldCheck,
   Menu,
   X,
 } from 'lucide-react';
@@ -30,24 +28,37 @@ const ADMIN_LINKS = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { resetDb } = useMockDb();
-  const { toast, confirm } = useFeedback();
+  const { loadAdminData } = useMockDb();
+  const { toast } = useFeedback();
   const [authorized, setAuthorized] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // If this is the login page, don't wrap with admin navbar/shell
+  useEffect(() => {
+    if (pathname === '/admin/login') return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        await api.get('/api/admin/me');
+        if (!cancelled) {
+          setAuthorized(true);
+          await loadAdminData();
+        }
+      } catch {
+        if (!cancelled) {
+          router.replace('/admin/login');
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, router, loadAdminData]);
+
   if (pathname === '/admin/login') {
     return <>{children}</>;
   }
-
-  useEffect(() => {
-    const session = sessionStorage.getItem('demo_admin_session');
-    if (!session) {
-      router.replace('/admin/login');
-    } else {
-      setAuthorized(true);
-    }
-  }, [pathname, router]);
 
   const handleLogout = async () => {
     try {
@@ -55,33 +66,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     } catch {
       // ignore
     }
-    sessionStorage.removeItem('demo_admin_session');
     toast('Logged out of Admin Portal', 'info');
     router.push('/admin/login');
   };
 
-  const handleResetData = () => {
-    confirm({
-      title: 'Reset Demo Data to Initial Seed?',
-      message: 'This will restore all projects, reviews, inquiries, and settings back to default factory state.',
-      confirmText: 'Reset State',
-      onConfirm: async () => {
-        try {
-          await api.post('/api/admin/reset');
-        } catch {
-          // ignore
-        }
-        resetDb();
-        toast('Demo database reset to factory state', 'success');
-        window.location.reload();
-      },
-    });
-  };
-
   if (!authorized) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fafafa' }}>
-        <div style={{ textAlign: 'center', color: '#64748b', fontSize: '0.9rem' }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FAF6F0' }}>
+        <div style={{ textAlign: 'center', color: '#4a5568', fontSize: '0.9rem' }}>
           Checking administrator authorization...
         </div>
       </div>
@@ -89,17 +81,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#fafafa', display: 'flex', flexDirection: 'column', fontFamily: "'Poppins', sans-serif" }}>
-      {/* ── Top Header matching original Flask base.html ── */}
+    <div style={{ minHeight: '100vh', backgroundColor: '#FAF6F0', display: 'flex', flexDirection: 'column', fontFamily: "'Poppins', sans-serif" }}>
       <header
         style={{
           position: 'sticky',
           top: 0,
           zIndex: 50,
-          backgroundColor: 'rgba(235, 222, 202, 0.96)',
+          backgroundColor: '#F6F1EA',
           backdropFilter: 'blur(20px)',
-          borderBottom: '3px solid #d4af37',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.06)',
+          borderBottom: '2px solid #c9a84c',
+          boxShadow: '0 2px 20px rgba(15, 30, 60, 0.06)',
         }}
       >
         <div
@@ -112,7 +103,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             justifyContent: 'space-between',
           }}
         >
-          {/* Brand Logo */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
             <Link href="/admin" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -127,23 +117,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.35rem',
-                backgroundColor: 'rgba(212, 175, 55, 0.18)',
-                border: '1px solid #d4af37',
+                backgroundColor: 'rgba(201, 168, 76, 0.16)',
+                border: '1px solid #c9a84c',
                 padding: '0.2rem 0.6rem',
                 borderRadius: '9999px',
                 fontSize: '0.68rem',
                 fontWeight: 700,
-                color: '#856404',
+                color: '#a07a2a',
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
               }}
             >
-              <Sparkles size={11} />
-              <span>Admin Preview</span>
+              <ShieldCheck size={11} />
+              <span>Admin Portal</span>
             </div>
           </div>
 
-          {/* Desktop Navigation */}
           <nav className="admin-desktop-nav" style={{ alignItems: 'center', gap: '1.5rem' }}>
             {ADMIN_LINKS.map((link) => {
               const isActive = pathname === link.href;
@@ -164,37 +153,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     transition: 'all 0.2s',
                   }}
                 >
-                  <link.icon size={15} color={isActive ? '#d4af37' : '#94a3b8'} />
+                  <link.icon size={15} color={isActive ? '#c9a84c' : '#718096'} />
                   <span>{link.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          {/* Right utility buttons */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <button
-              onClick={handleResetData}
-              title="Reset state to initial seed data"
-              className="admin-utility-btn"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.45rem 0.75rem',
-                borderRadius: '6px',
-                backgroundColor: '#ffffff',
-                border: '1px solid #cbd5e1',
-                color: '#475569',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <RotateCcw size={13} />
-              <span className="hidden sm:inline">Reset</span>
-            </button>
-
             <Link
               href="/"
               target="_blank"
@@ -238,7 +204,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <span className="hidden xs:inline">Logout</span>
             </button>
 
-            {/* Mobile hamburger */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="admin-mobile-menu-btn"
@@ -257,13 +222,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </div>
 
-        {/* Mobile menu dropdown */}
         {mobileMenuOpen && (
           <div
             style={{
               padding: '1rem 1.25rem 1.5rem',
-              backgroundColor: 'rgba(235, 222, 202, 0.98)',
-              borderTop: '1px solid rgba(0,0,0,0.06)',
+              backgroundColor: '#F6F1EA',
+              borderTop: '1px solid rgba(201, 168, 76, 0.25)',
               display: 'flex',
               flexDirection: 'column',
               gap: '0.6rem',
@@ -288,7 +252,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   textDecoration: 'none',
                 }}
               >
-                <link.icon size={17} color={pathname === link.href ? '#d4af37' : '#64748b'} />
+                <link.icon size={17} color={pathname === link.href ? '#c9a84c' : '#718096'} />
                 <span>{link.label}</span>
               </Link>
             ))}
@@ -296,7 +260,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         )}
       </header>
 
-      {/* ── Page Content ── */}
       <main style={{ flex: 1, maxWidth: '1240px', width: '100%', margin: '0 auto', padding: 'clamp(1rem, 3vw, 2rem) clamp(1rem, 2.5vw, 1.5rem)' }}>
         {children}
       </main>

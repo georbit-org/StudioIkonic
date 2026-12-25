@@ -16,7 +16,7 @@ import { useMockDb, Lead } from '@/lib/mock/store';
 import { useFeedback } from '@/lib/mock/feedback';
 
 export default function AdminLeadsPage() {
-  const { state, deleteLead, addLead, exportLeadsCsv } = useMockDb();
+  const { state, deleteLead, updateLeadStatus, exportLeadsCsv } = useMockDb();
   const { toast, confirm } = useFeedback();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -35,26 +35,26 @@ export default function AdminLeadsPage() {
   const handleDelete = (lead: Lead) => {
     confirm({
       title: `Delete Inquiry from "${lead.name}"?`,
-      message: 'This lead record will be permanently deleted from your demo storage.',
+      message: 'This lead record will be permanently deleted from the database.',
       confirmText: 'Delete Inquiry',
-      onConfirm: () => {
-        deleteLead(lead.id);
-        toast(`Lead from "${lead.name}" deleted (demo)`, 'info');
+      onConfirm: async () => {
+        try {
+          await deleteLead(lead.id);
+          toast(`Lead from "${lead.name}" deleted`, 'info');
+        } catch (err: any) {
+          toast(err.message || 'Failed to delete lead', 'error');
+        }
       },
     });
   };
 
-  const handleSimulateLead = () => {
-    const created = addLead({
-      name: 'Aditya Birla Group Penthouse',
-      phone: '+91 98111 22334',
-      email: 'aditya.corp@luxuryestates.in',
-      service: 'Complete Renovation',
-      budget: '₹1.8Cr',
-      message: 'Looking for turnkey luxury execution for 6,200 sq ft duplex in Camellias, Gurgaon.',
-      status: 'new',
-    });
-    toast(`Simulated enquiry from "${created.name}" received!`, 'success');
+  const handleStatusChange = async (lead: Lead, newStatus: 'new' | 'contacted' | 'scheduled') => {
+    try {
+      await updateLeadStatus(lead.id, newStatus);
+      toast(`Marked "${lead.name}" as ${newStatus}`, 'success');
+    } catch (err: any) {
+      toast(err.message || 'Failed to update lead status', 'error');
+    }
   };
 
   return (
@@ -81,31 +81,11 @@ export default function AdminLeadsPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <button
             type="button"
-            onClick={handleSimulateLead}
-            style={{
-              padding: '0.55rem 1rem',
-              borderRadius: '8px',
-              backgroundColor: 'rgba(212, 175, 55, 0.15)',
-              border: '1px solid #d4af37',
-              color: '#856404',
-              fontSize: '0.82rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-            }}
-          >
-            <Sparkles size={14} color="#d4af37" /> Simulate Lead
-          </button>
-
-          <button
-            type="button"
             onClick={exportLeadsCsv}
             style={{
               padding: '0.55rem 1.15rem',
               borderRadius: '8px',
-              background: 'linear-gradient(135deg, #0f1e3c 0%, #1e40af 100%)',
+              background: 'linear-gradient(135deg, #0f1e3c 0%, #162444 100%)',
               color: '#ffffff',
               border: 'none',
               fontSize: '0.82rem',
@@ -183,16 +163,16 @@ export default function AdminLeadsPage() {
           backgroundColor: '#ffffff',
           borderRadius: '12px',
           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
-          borderTop: '4px solid #d4af37',
-          borderLeft: '1px solid rgba(0,0,0,0.06)',
-          borderRight: '1px solid rgba(0,0,0,0.06)',
-          borderBottom: '1px solid rgba(0,0,0,0.06)',
+          borderTop: '4px solid #c9a84c',
+          borderLeft: '1px solid rgba(201, 168, 76, 0.2)',
+          borderRight: '1px solid rgba(201, 168, 76, 0.2)',
+          borderBottom: '1px solid rgba(201, 168, 76, 0.2)',
           overflow: 'hidden',
         }}
       >
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', minWidth: '700px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-            <thead style={{ backgroundColor: 'rgba(235, 222, 202, 0.4)', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
+            <thead style={{ backgroundColor: '#fdf6ec', borderBottom: '1px solid #f0e6d0', color: '#4a5568' }}>
               <tr>
                 <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700 }}>Client &amp; Date</th>
                 <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700 }}>Contact Info</th>
@@ -250,14 +230,17 @@ export default function AdminLeadsPage() {
                   </td>
 
                   <td style={{ padding: '1rem 1.25rem' }}>
-                    <span
+                    <select
+                      value={lead.status}
+                      onChange={(e) => handleStatusChange(lead, e.target.value as 'new' | 'contacted' | 'scheduled')}
                       style={{
-                        display: 'inline-block',
-                        padding: '0.2rem 0.6rem',
+                        padding: '0.28rem 0.55rem',
                         borderRadius: '9999px',
-                        fontSize: '0.72rem',
+                        fontSize: '0.74rem',
                         fontWeight: 700,
                         textTransform: 'uppercase',
+                        border: '1px solid #cbd5e1',
+                        cursor: 'pointer',
                         backgroundColor:
                           lead.status === 'new'
                             ? 'rgba(212, 175, 55, 0.15)'
@@ -272,8 +255,10 @@ export default function AdminLeadsPage() {
                             : '#16a34a',
                       }}
                     >
-                      {lead.status}
-                    </span>
+                      <option value="new">New</option>
+                      <option value="contacted">Contacted</option>
+                      <option value="scheduled">Scheduled</option>
+                    </select>
                   </td>
 
                   <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>

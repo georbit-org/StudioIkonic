@@ -3,40 +3,38 @@
 import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
 import { Check, Phone, Mail, MapPin } from 'lucide-react';
-import { FOUNDER, SITE } from '@/lib/data';
-
-const CHECKLIST = [
-  'Bespoke Furniture & Curated Materials',
-  'End-to-End Space Planning & Execution',
-  'Master Craftsmanship with Guaranteed Timelines',
-];
-
-const CONTACT_ITEMS = [
-  {
-    Icon: Phone,
-    label: 'DIRECT LINE',
-    value: SITE.phone,
-    href: `tel:${SITE.phoneClean}`,
-  },
-  {
-    Icon: Mail,
-    label: "FOUNDER'S DESK",
-    value: SITE.email,
-    href: `mailto:${SITE.email}`,
-  },
-  {
-    Icon: MapPin,
-    label: 'STUDIO LOCATION',
-    value: SITE.location,
-    href: SITE.mapUrl,
-  },
-];
+import { useMockDb } from '@/lib/mock/store';
 
 const TR = { duration: 0.6, ease: [0.22, 1, 0.36, 1] } as const;
 
 export default function AboutSection() {
+  const { state } = useMockDb();
+  const s = state.settings;
   const ref = useRef(null);
   const inView = useInView(ref, { once: true, margin: '-60px' });
+
+  const CHECKLIST = [s.about_bullet1, s.about_bullet2, s.about_bullet3].filter(Boolean);
+
+  const CONTACT_ITEMS = [
+    {
+      Icon: Phone,
+      label: 'DIRECT LINE',
+      value: s.phone,
+      href: `tel:${s.phoneClean}`,
+    },
+    {
+      Icon: Mail,
+      label: "FOUNDER'S DESK",
+      value: s.email,
+      href: `mailto:${s.email}`,
+    },
+    {
+      Icon: MapPin,
+      label: 'STUDIO LOCATION',
+      value: s.location,
+      href: s.mapUrl,
+    },
+  ];
 
   return (
     <section
@@ -109,8 +107,8 @@ export default function AboutSection() {
               {/* Founder Photo */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={FOUNDER.image}
-                alt={`${FOUNDER.name} — ${FOUNDER.title}`}
+                src={s.founder_image}
+                alt={`${s.founder_name} — ${s.founder_title}`}
                 className="absolute inset-0 w-full h-full object-cover object-[center_15%] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
               />
 
@@ -132,10 +130,10 @@ export default function AboutSection() {
               {/* Founder Floating Nameplate Card (Bottom) */}
               <div className="absolute bottom-4 left-4 right-4 sm:bottom-5 sm:left-5 sm:right-5 z-20 rounded-[20px] bg-[#0B1626]/95 backdrop-blur-md border border-[rgba(201,168,76,0.3)] p-4 sm:p-5 shadow-[0_12px_32px_rgba(6,15,31,0.55)]">
                 <h3 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-wide">
-                  {FOUNDER.name}
+                  {s.founder_name}
                 </h3>
                 <p className="text-[10px] sm:text-[11px] font-bold tracking-[0.18em] uppercase text-[#C9A84C] mt-1">
-                  {FOUNDER.title}
+                  {s.founder_title}
                 </p>
                 <div className="w-10 h-[2px] bg-[#C9A84C] mt-2.5 rounded-full" />
               </div>
@@ -160,11 +158,7 @@ export default function AboutSection() {
                 <div className="h-[1.5px] w-20 sm:w-32 bg-[#C9A84C]/60 rounded-full" />
               </div>
               <h2 className="font-serif text-2xl sm:text-3xl lg:text-[2.35rem] font-bold text-[#0F1E3C] mt-2.5 leading-[1.2]">
-                Your Trusted{' '}
-                <span className="font-serif italic font-normal text-[#C9A84C]">
-                  Design
-                </span>{' '}
-                Partner
+                {s.about_subtitle}
               </h2>
             </motion.div>
 
@@ -176,7 +170,7 @@ export default function AboutSection() {
               transition={{ ...TR, delay: 0.18 }}
             >
               <p className="text-sm sm:text-[0.95rem] text-[#374151] leading-[1.8] font-normal">
-                {FOUNDER.bio1}
+                {s.about_desc1}
               </p>
             </motion.div>
 

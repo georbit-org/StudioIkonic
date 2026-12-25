@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import Navbar from '../../components/layout/Navbar';
 import Footer from '../../components/layout/Footer';
 import ProjectCard from '../../components/projects/ProjectCard';
-import { PROJECTS } from '@/lib/data';
+import { getAllProjects } from '@/lib/server/data-service';
 import { Layers } from 'lucide-react';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Our Portfolio — All Projects',
@@ -11,7 +13,8 @@ export const metadata: Metadata = {
     'Explore our full collection of luxury interior design projects across Delhi NCR. Residential, commercial and hospitality spaces by Iconic Design.',
 };
 
-export default function AllProjectsPage() {
+export default async function AllProjectsPage() {
+  const PROJECTS = await getAllProjects();
   const categories = ['All', ...Array.from(new Set(PROJECTS.map((p) => p.category)))];
 
   return (

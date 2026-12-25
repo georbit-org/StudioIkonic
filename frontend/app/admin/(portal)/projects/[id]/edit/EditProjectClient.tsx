@@ -18,7 +18,7 @@ import { useFeedback } from '@/lib/mock/feedback';
 export default function EditProjectClient({ id }: { id: string }) {
   const projectId = Number(id);
   const router = useRouter();
-  const { state, upsertProject } = useMockDb();
+  const { state, upsertProject, uploadImage } = useMockDb();
   const { toast, confirm } = useFeedback();
 
   const [project, setProject] = useState<Project | null>(null);
@@ -32,8 +32,11 @@ export default function EditProjectClient({ id }: { id: string }) {
   const [area, setArea] = useState('');
   const [status, setStatus] = useState('Completed');
   const [desc, setDesc] = useState('');
+  const [coverImage, setCoverImage] = useState('');
   const [isFeatured, setIsFeatured] = useState(false);
   const [gallery, setGallery] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     const found = state.projects.find((p) => p.id === projectId);
@@ -47,6 +50,7 @@ export default function EditProjectClient({ id }: { id: string }) {
       setArea(found.area);
       setStatus(found.status || 'Completed');
       setDesc(found.desc);
+      setCoverImage(found.cover_image);
       setIsFeatured(Boolean(found.is_featured));
       setGallery(found.gallery || []);
     }
@@ -64,23 +68,31 @@ export default function EditProjectClient({ id }: { id: string }) {
     );
   }
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    upsertProject({
-      id: projectId,
-      title,
-      category,
-      location,
-      date,
-      budget,
-      area,
-      status,
-      desc,
-      is_featured: isFeatured,
-      gallery,
-    });
+    setSaving(true);
+    try {
+      await upsertProject({
+        id: projectId,
+        title,
+        category,
+        location,
+        date,
+        budget,
+        area,
+        status,
+        desc,
+        cover_image: coverImage,
+        is_featured: isFeatured,
+        gallery,
+      });
 
-    toast(`Changes saved to "${title}" (demo)`, 'success');
+      toast(`Changes saved to "${title}"`, 'success');
+    } catch (err: any) {
+      toast(err.message || 'Failed to save changes', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDeleteImage = (index: number) => {
@@ -88,23 +100,33 @@ export default function EditProjectClient({ id }: { id: string }) {
       title: 'Remove Photo from Gallery?',
       message: 'This photo will be removed from this project showcase.',
       confirmText: 'Remove Photo',
-      onConfirm: () => {
-        const updated = gallery.filter((_, i) => i !== index);
-        setGallery(updated);
-        upsertProject({ id: projectId, gallery: updated });
-        toast('Photo removed from project gallery (demo)', 'info');
+      onConfirm: async () => {
+        try {
+          const updated = gallery.filter((_, i) => i !== index);
+          setGallery(updated);
+          await upsertProject({ id: projectId, gallery: updated });
+          toast('Photo removed from project gallery', 'info');
+        } catch (err: any) {
+          toast(err.message || 'Failed to remove photo', 'error');
+        }
       },
     });
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (files && files[0]) {
-      const url = URL.createObjectURL(files[0]);
+    if (!files || !files[0]) return;
+    setUploading(true);
+    try {
+      const url = await uploadImage(files[0]);
       const updated = [...gallery, url];
       setGallery(updated);
-      upsertProject({ id: projectId, gallery: updated });
-      toast('Photo added to project gallery (local preview)', 'success');
+      await upsertProject({ id: projectId, gallery: updated });
+      toast('Photo uploaded to project gallery', 'success');
+    } catch (err: any) {
+      toast(err.message || 'Failed to upload photo', 'error');
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -137,14 +159,14 @@ export default function EditProjectClient({ id }: { id: string }) {
           backgroundColor: '#ffffff',
           borderRadius: '12px',
           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
-          borderTop: '4px solid #d4af37',
-          borderLeft: '1px solid rgba(0,0,0,0.06)',
-          borderRight: '1px solid rgba(0,0,0,0.06)',
-          borderBottom: '1px solid rgba(0,0,0,0.06)',
+          borderTop: '4px solid #c9a84c',
+          borderLeft: '1px solid rgba(201, 168, 76, 0.2)',
+          borderRight: '1px solid rgba(201, 168, 76, 0.2)',
+          borderBottom: '1px solid rgba(201, 168, 76, 0.2)',
           overflow: 'hidden',
         }}
       >
-        <div style={{ padding: '1.5rem 2rem', borderBottom: '1px solid #f1f5f9' }}>
+        <div style={{ padding: '1.5rem 2rem', borderBottom: '1px solid #f0e6d0' }}>
           <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: '1.5rem', fontWeight: 700, color: '#0f1e3c', margin: 0 }}>
             Edit Project: {project.title}
           </h1>

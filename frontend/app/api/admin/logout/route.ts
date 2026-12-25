@@ -1,10 +1,8 @@
-import { NextResponse } from 'next/server';
-import { clearAdminSessionCookie } from '@/lib/server/session';
+import { clearAdminCookie } from '@/lib/server/auth';
 import { jsonOk } from '@/lib/server/http';
 
 export async function POST() {
-  const res = jsonOk({ loggedOut: true }, 'Successfully logged out of Admin Portal');
-  clearAdminSessionCookie(res);
+  const res = jsonOk({ loggedOut: true }, 'Logged out successfully.');
+  clearAdminCookie(res);
   return res;
 }
-

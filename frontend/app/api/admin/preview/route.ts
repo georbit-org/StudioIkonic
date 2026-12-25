@@ -1,27 +1,9 @@
-import { NextResponse } from 'next/server';
-import { setAdminSessionCookie, getSandboxIdFromCookies, setSandboxCookie } from '@/lib/server/session';
-import { jsonOk } from '@/lib/server/http';
+import { jsonFail } from '@/lib/server/http';
 
 export async function POST() {
-  const { sandboxId, isNew } = await getSandboxIdFromCookies();
-
-  const res = jsonOk(
-    {
-      user: {
-        id: 1,
-        name: 'Administrator (Preview Mode)',
-        email: 'admin@iconicdesign.in',
-        role: 'admin',
-      },
-    },
-    'Authenticated as Administrator'
+  return jsonFail(
+    'Demo preview bypass is disabled in production. Please sign in with your admin credentials.',
+    403,
+    'PREVIEW_DISABLED'
   );
-
-  setAdminSessionCookie(res);
-  if (isNew) {
-    setSandboxCookie(res, sandboxId);
-  }
-
-  return res;
 }
-

@@ -1,76 +1,67 @@
 import { NextRequest } from 'next/server';
-import { getSandboxIdFromCookies, isRequestAdminAuthorized } from '@/lib/server/session';
-import { getSandbox } from '@/lib/server/sandbox';
+import { prisma } from '@/lib/server/prisma';
+import { isRequestAdminAuthorized } from '@/lib/server/session';
+import { mapDbTestimonial } from '@/lib/server/data-service';
 import { jsonOk, jsonFail } from '@/lib/server/http';
 
-interface RouteContext {
-  params: Promise<{ id: string }>;
-}
-
-export async function GET(req: NextRequest, ctx: RouteContext) {
+export async function GET(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
   if (!(await isRequestAdminAuthorized())) {
     return jsonFail('Unauthorized', 401, 'UNAUTHORIZED');
   }
 
-  const { id } = await ctx.params;
-  const testimonialId = parseInt(id, 10);
-  const { sandboxId } = await getSandboxIdFromCookies();
-  const store = getSandbox(sandboxId);
+  const { id } = await context.params;
+  const item = await prisma.testimonial.findUnique({ where: { id: Number(id) } });
+  if (!item) return jsonFail('Testimonial not found', 404, 'NOT_FOUND');
 
-  const item = store.testimonials.find((t) => t.id === testimonialId);
-  if (!item) {
-    return jsonFail('Testimonial not found', 404, 'NOT_FOUND');
-  }
-
-  return jsonOk(item);
+  return jsonOk(mapDbTestimonial(item));
 }
 
-export async function PUT(req: NextRequest, ctx: RouteContext) {
+export async function PUT(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
   if (!(await isRequestAdminAuthorized())) {
     return jsonFail('Unauthorized', 401, 'UNAUTHORIZED');
   }
 
-  const { id } = await ctx.params;
-  const testimonialId = parseInt(id, 10);
-  const { sandboxId } = await getSandboxIdFromCookies();
-  const store = getSandbox(sandboxId);
-
-  const itemIndex = store.testimonials.findIndex((t) => t.id === testimonialId);
-  if (itemIndex === -1) {
-    return jsonFail('Testimonial not found', 404, 'NOT_FOUND');
-  }
+  const { id } = await context.params;
+  const tId = Number(id);
+  const existing = await prisma.testimonial.findUnique({ where: { id: tId } });
+  if (!existing) return jsonFail('Testimonial not found', 404, 'NOT_FOUND');
 
   const body = await req.json();
-  const existing = store.testimonials[itemIndex];
+  const updated = await prisma.testimonial.update({
+    where: { id: tId },
+    data: {
+      name: body.name !== undefined ? String(body.name).trim() : existing.name,
+      role: body.role !== undefined ? String(body.role).trim() : existing.role,
+      text: body.text !== undefined ? String(body.text).trim() : existing.text,
+      stars: body.stars !== undefined ? Math.min(5, Math.max(1, Number(body.stars))) : existing.stars,
+      initials: body.initials !== undefined ? String(body.initials).trim() : existing.initials,
+      avatarUrl: body.avatar_url !== undefined ? (body.avatar_url?.trim() || null) : existing.avatarUrl,
+      published: body.published !== undefined ? Boolean(body.published) : existing.published,
+    },
+  });
 
-  const updated = {
-    ...existing,
-    ...body,
-    id: testimonialId,
-  };
-
-  store.testimonials[itemIndex] = updated;
-
-  return jsonOk(updated, 'Testimonial updated successfully!');
+  return jsonOk(mapDbTestimonial(updated), 'Testimonial updated successfully!');
 }
 
-export async function DELETE(req: NextRequest, ctx: RouteContext) {
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
   if (!(await isRequestAdminAuthorized())) {
     return jsonFail('Unauthorized', 401, 'UNAUTHORIZED');
   }
 
-  const { id } = await ctx.params;
-  const testimonialId = parseInt(id, 10);
-  const { sandboxId } = await getSandboxIdFromCookies();
-  const store = getSandbox(sandboxId);
-
-  const index = store.testimonials.findIndex((t) => t.id === testimonialId);
-  if (index === -1) {
+  const { id } = await context.params;
+  try {
+    await prisma.testimonial.delete({ where: { id: Number(id) } });
+    return jsonOk({ deletedId: Number(id) }, 'Testimonial removed.');
+  } catch {
     return jsonFail('Testimonial not found', 404, 'NOT_FOUND');
   }
-
-  store.testimonials.splice(index, 1);
-
-  return jsonOk({ id: testimonialId }, 'Testimonial deleted successfully.');
 }
-

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MapPin, ArrowRight, Maximize2, X, Sparkles } from 'lucide-react';
-import { FEATURED_PROJECTS, PROJECTS } from '@/lib/data';
+import { useMockDb, Project } from '@/lib/mock/store';
 import BeforeAfterSlider from './BeforeAfterSlider';
 
 const FILTERS = ['All', 'Residential', 'Commercial', 'Hospitality', 'Retail'];
@@ -26,9 +26,13 @@ const BEFORE_AFTER: Record<number, { before: string; after: string }> = {
 };
 
 export default function ProjectsSection() {
+  const { state } = useMockDb();
+  const featured = state.projects.filter((p) => p.is_featured);
+  const FEATURED_PROJECTS = featured.length > 0 ? featured : state.projects.slice(0, 6);
+
   const [activeFilter, setActiveFilter] = useState('All');
   const [activeIndex, setActiveIndex] = useState(0);
-  const [selectedProject, setSelectedProject] = useState<typeof FEATURED_PROJECTS[0] | null>(null);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [modalShowSlider, setModalShowSlider] = useState(false);
 
   const filtered = activeFilter === 'All'
@@ -364,7 +368,7 @@ export default function ProjectsSection() {
         }}
       >
         <Link href="/projects" className="btn btn-navy" style={{ fontSize: '0.82rem', padding: '0.75rem 2rem' }}>
-          View All {PROJECTS.length} Projects <ArrowRight size={15} />
+          View All {state.projects.length} Projects <ArrowRight size={15} />
         </Link>
         <a href="/#contact" className="btn btn-gold" style={{ fontSize: '0.82rem', padding: '0.75rem 2rem' }}>
           Schedule a Consultation <ArrowRight size={15} />

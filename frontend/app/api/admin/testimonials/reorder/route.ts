@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
-import { getSandboxIdFromCookies, isRequestAdminAuthorized } from '@/lib/server/session';
-import { getSandbox } from '@/lib/server/sandbox';
+import { prisma } from '@/lib/server/prisma';
+import { isRequestAdminAuthorized } from '@/lib/server/session';
+import { mapDbTestimonial } from '@/lib/server/data-service';
 import { jsonOk, jsonFail } from '@/lib/server/http';
 
 export async function POST(req: NextRequest) {
@@ -8,47 +9,36 @@ export async function POST(req: NextRequest) {
     return jsonFail('Unauthorized', 401, 'UNAUTHORIZED');
   }
 
-  const { sandboxId } = await getSandboxIdFromCookies();
-  const store = getSandbox(sandboxId);
+  const { id, direction } = await req.json();
+  const list = await prisma.testimonial.findMany({
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  });
 
-  try {
-    const body = await req.json();
+  const index = list.findIndex((t) => t.id === Number(id));
+  if (index === -1) return jsonFail('Testimonial not found', 404, 'NOT_FOUND');
 
-    if (Array.isArray(body.orderedIds)) {
-      const orderMap = new Map<number, number>(
-        body.orderedIds.map((id: number, idx: number) => [Number(id), idx])
-      );
-      store.testimonials.sort((a, b) => {
-        const orderA = orderMap.get(a.id) ?? 9999;
-        const orderB = orderMap.get(b.id) ?? 9999;
-        return orderA - orderB;
-      });
-      return jsonOk(store.testimonials, 'Order updated successfully');
-    }
-
-    const { id, direction } = body;
-    if (typeof id !== 'number' || (direction !== 'up' && direction !== 'down')) {
-      return jsonFail('Invalid reorder request. Expected { id: number, direction: "up" | "down" }', 400);
-    }
-
-    const idx = store.testimonials.findIndex((t) => t.id === id);
-    if (idx === -1) {
-      return jsonFail('Testimonial not found', 404, 'NOT_FOUND');
-    }
-
-    if (direction === 'up' && idx > 0) {
-      const temp = store.testimonials[idx];
-      store.testimonials[idx] = store.testimonials[idx - 1];
-      store.testimonials[idx - 1] = temp;
-    } else if (direction === 'down' && idx < store.testimonials.length - 1) {
-      const temp = store.testimonials[idx];
-      store.testimonials[idx] = store.testimonials[idx + 1];
-      store.testimonials[idx + 1] = temp;
-    }
-
-    return jsonOk(store.testimonials, 'Order updated successfully');
-  } catch (err) {
-    return jsonFail('Failed to reorder testimonials', 500);
+  const targetIdx = direction === 'up' ? index - 1 : index + 1;
+  if (targetIdx < 0 || targetIdx >= list.length) {
+    return jsonOk(list.map(mapDbTestimonial));
   }
-}
 
+  const reordered = [...list];
+  const temp = reordered[index];
+  reordered[index] = reordered[targetIdx];
+  reordered[targetIdx] = temp;
+
+  await prisma.$transaction(
+    reordered.map((item, idx) =>
+      prisma.testimonial.update({
+        where: { id: item.id },
+        data: { sortOrder: idx },
+      })
+    )
+  );
+
+  const updated = await prisma.testimonial.findMany({
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  });
+
+  return jsonOk(updated.map(mapDbTestimonial), 'Display order updated!');
+}

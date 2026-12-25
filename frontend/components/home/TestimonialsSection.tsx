@@ -1,7 +1,7 @@
 'use client';
 
 import { TestimonialsSection as MarqueeTestimonials } from '@/components/ui/testimonials-with-marquee';
-import { TESTIMONIALS } from '@/lib/data';
+import { useMockDb } from '@/lib/mock/store';
 
 const clientAvatars: Record<number, string> = {
   1: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
@@ -12,16 +12,22 @@ const clientAvatars: Record<number, string> = {
   6: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
 };
 
-const formattedTestimonials = TESTIMONIALS.map((t) => ({
-  author: {
-    name: t.name,
-    handle: t.role,
-    avatar: clientAvatars[t.id] || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-  },
-  text: t.text,
-}));
-
 export default function TestimonialsSection() {
+  const { state } = useMockDb();
+  const published = state.testimonials.filter((t) => t.published !== false);
+
+  const formattedTestimonials = published.map((t) => ({
+    author: {
+      name: t.name,
+      handle: t.role,
+      avatar:
+        t.avatar_url ||
+        clientAvatars[t.id] ||
+        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+    },
+    text: t.text,
+  }));
+
   return (
     <div id="testimonials" className="relative my-8 sm:my-14">
       <MarqueeTestimonials

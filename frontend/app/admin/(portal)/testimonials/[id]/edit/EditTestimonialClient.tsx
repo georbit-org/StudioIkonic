@@ -28,17 +28,21 @@ export default function EditTestimonialClient({ id }: { id: string }) {
     }
   }, [testimonialId, state.testimonials]);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    upsertTestimonial({
-      id: testimonialId,
-      name,
-      role,
-      stars,
-      text,
-    });
-    toast(`Review from "${name}" updated successfully (demo)`, 'success');
-    router.push('/admin/testimonials');
+    try {
+      await upsertTestimonial({
+        id: testimonialId,
+        name,
+        role,
+        stars,
+        text,
+      });
+      toast(`Review from "${name}" updated successfully`, 'success');
+      router.push('/admin/testimonials');
+    } catch (err: any) {
+      toast(err.message || 'Failed to update testimonial', 'error');
+    }
   };
 
   return (
@@ -66,14 +70,14 @@ export default function EditTestimonialClient({ id }: { id: string }) {
           backgroundColor: '#ffffff',
           borderRadius: '12px',
           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
-          borderTop: '4px solid #d4af37',
-          borderLeft: '1px solid rgba(0,0,0,0.06)',
-          borderRight: '1px solid rgba(0,0,0,0.06)',
-          borderBottom: '1px solid rgba(0,0,0,0.06)',
+          borderTop: '4px solid #c9a84c',
+          borderLeft: '1px solid rgba(201, 168, 76, 0.2)',
+          borderRight: '1px solid rgba(201, 168, 76, 0.2)',
+          borderBottom: '1px solid rgba(201, 168, 76, 0.2)',
           overflow: 'hidden',
         }}
       >
-        <div style={{ padding: '1.5rem 2rem', borderBottom: '1px solid #f1f5f9' }}>
+        <div style={{ padding: '1.5rem 2rem', borderBottom: '1px solid #f0e6d0' }}>
           <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: '1.4rem', fontWeight: 700, color: '#0f1e3c', margin: 0 }}>
             Edit Testimonial
           </h1>

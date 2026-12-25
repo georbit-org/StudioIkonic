@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  name         String   @default("Administrator")
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("admin_users")
+}
+
+model Project {
+  id         Int            @id @default(autoincrement())
+  title      String
+  location   String
+  date       String
+  category   String         @default("Residential")
+  status     String         @default("Completed")
+  budget     String         @default("₹75L")
+  area       String         @default("3,500 sq ft")
+  desc       String
+  coverImage String         @map("cover_image")
+  isFeatured Boolean        @default(false) @map("is_featured")
+  highlights String[]       @default([])
+  sortOrder  Int            @default(0) @map("sort_order")
+  images     ProjectImage[]
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  @@map("projects")
+}
+
+model ProjectImage {
+  id        Int     @id @default(autoincrement())
+  projectId Int     @map("project_id")
+  url       String
+  caption   String?
+  sortOrder Int     @default(0) @map("sort_order")
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_images")
+}
+
+model Testimonial {
+  id        Int      @id @default(autoincrement())
+  stars     Int      @default(5)
+  text      String
+  name      String
+  role      String
+  initials  String
+  avatarUrl String?  @map("avatar_url")
+  published Boolean  @default(true)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("testimonials")
+}
+
+model Lead {
+  id        Int      @id @default(autoincrement())
+  name      String
+  phone     String
+  email     String   @default("")
+  service   String   @default("Residential")
+  budget    String   @default("Flexible")
+  message   String   @default("")
+  status    String   @default("new")
+  notes     String   @default("")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("leads")
+}
+
+model SiteSettings {
+  id              Int      @id @default(1)
+  name            String   @default("Iconic Design")
+  tagline         String   @default("India's Premier Luxury Interior Design Studio")
+  phone           String   @default("+91 98116 85628")
+  phoneClean      String   @default("+919811685628") @map("phone_clean")
+  whatsapp        String   @default("https://wa.me/919811685628")
+  email           String   @default("shakirali1203@gmail.com")
+  location        String   @default("Sector 56, Gurgaon, Haryana")
+  mapUrl          String   @default("https://maps.google.com/?q=Sector+56,+Gurgaon") @map("map_url")
+  instagram       String   @default("#")
+  facebook        String   @default("#")
+  linkedin        String   @default("#")
+  stat1Value      String   @default("100+") @map("stat1_value")
+  stat1Label      String   @default("Projects Delivered") @map("stat1_label")
+  stat2Value      String   @default("25") @map("stat2_value")
+  stat2Label      String   @default("Years of Mastery") @map("stat2_label")
+  stat3Value      String   @default("50+") @map("stat3_value")
+  stat3Label      String   @default("Expert Designers") @map("stat3_label")
+  stat4Value      String   @default("99%") @map("stat4_value")
+  stat4Label      String   @default("Client Satisfaction") @map("stat4_label")
+  founderName     String   @default("Shakir Ali") @map("founder_name")
+  founderTitle    String   @default("Founder & Principal Designer") @map("founder_title")
+  founderPhone    String   @default("+91 98116 85628") @map("founder_phone")
+  founderEmail    String   @default("shakirali1203@gmail.com") @map("founder_email")
+  founderLocation String   @default("Sector 56, Gurgaon, Haryana") @map("founder_location")
+  founderImage    String   @default("/uploads/shakir_ali.png") @map("founder_image")
+  heroBadge       String   @default("India's Premier Interior Designers") @map("hero_badge")
+  heroTitle       String   @default("Crafting Iconic Interiors") @map("hero_title")
+  heroDesc        String   @default("With over 25 years of experience, Iconic Design delivers premium interior design, luxury decoration, and bespoke residential environments tailored to your lifestyle.") @map("hero_desc")
+  aboutSubtitle   String   @default("Your Trusted Design Partner") @map("about_subtitle")
+  aboutDesc1      String   @default("") @map("about_desc1")
+  aboutDesc2      String   @default("") @map("about_desc2")
+  aboutBullet1    String   @default("Bespoke Furniture & Material Curation") @map("about_bullet1")
+  aboutBullet2    String   @default("End-to-End Space Planning & Execution") @map("about_bullet2")
+  aboutBullet3    String   @default("Immaculate Craftsmanship & Finishing") @map("about_bullet3")
+  servicesJson    Json?    @map("services_json")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}
