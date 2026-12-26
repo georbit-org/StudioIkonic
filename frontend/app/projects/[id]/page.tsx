@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Navbar from '../../../components/layout/Navbar';
 import Footer from '../../../components/layout/Footer';
 import ProjectCard from '../../../components/projects/ProjectCard';
-import { getAllProjects, getProjectById } from '@/lib/server/data-service';
+import { getAllProjects, getProjectById, getSiteSettings } from '@/lib/server/data-service';
 import { MapPin, Calendar, Building2, CheckCircle, Home, Phone, Mail, LayoutGrid } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +28,7 @@ export default async function ProjectDetailPage({ params }: Props) {
   const project = await getProjectById(Number(id));
   if (!project) notFound();
 
-  const allProjects = await getAllProjects();
+  const [allProjects, settings] = await Promise.all([getAllProjects(), getSiteSettings()]);
   const related = allProjects.filter((p) => p.category === project.category && p.id !== project.id).slice(0, 3);
 
   const META_ITEMS = [
@@ -186,11 +186,11 @@ export default async function ProjectDetailPage({ params }: Props) {
                 </p>
               </div>
               <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                <a href="mailto:shakirali1203@gmail.com" className="btn btn-navy">
-                  <Mail size={15} /> shakirali1203@gmail.com
+                <a href={`mailto:${settings.email}`} className="btn btn-navy">
+                  <Mail size={15} /> {settings.email}
                 </a>
-                <a href="tel:+919811685628" className="btn btn-outline">
-                  <Phone size={15} /> +91 98116 85628
+                <a href={`tel:${settings.phoneClean}`} className="btn btn-outline">
+                  <Phone size={15} /> {settings.phone}
                 </a>
                 <Link href="/projects" className="btn btn-outline">
                   ← Back to All Projects

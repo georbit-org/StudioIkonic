@@ -108,8 +108,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/logo_transparent.png"
-                alt="Iconic Design"
-                style={{ height: '38px', width: 'auto' }}
+                alt="Studio Ikonic"
+                style={{ height: '26px', width: 'auto' }}
               />
             </Link>
             <div

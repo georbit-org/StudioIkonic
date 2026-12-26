@@ -77,8 +77,8 @@ export default function AdminLoginPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/logo_transparent.png"
-            alt="Iconic Design"
-            style={{ height: '48px', width: 'auto', margin: '0 auto 0.75rem' }}
+            alt="Studio Ikonic"
+            style={{ height: '32px', width: 'auto', margin: '0 auto 0.75rem' }}
           />
           <div style={{ fontSize: '0.8rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.15em', fontWeight: 600 }}>
             Luxury Interior Studio

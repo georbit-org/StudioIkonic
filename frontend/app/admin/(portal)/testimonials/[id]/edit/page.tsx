@@ -1,11 +1,6 @@
-import { TESTIMONIALS } from '@/lib/data';
 import EditTestimonialClient from './EditTestimonialClient';
 
-export const dynamicParams = false;
-
-export async function generateStaticParams() {
-  return TESTIMONIALS.map((t) => ({ id: String(t.id) }));
-}
+export const dynamic = 'force-dynamic';
 
 export default async function AdminEditTestimonialPage({
   params,

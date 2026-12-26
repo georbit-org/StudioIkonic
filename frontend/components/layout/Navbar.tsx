@@ -119,9 +119,9 @@ export default function Navbar() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/logo_transparent.png"
-                alt="Iconic Design"
+                alt="Studio Ikonic"
                 style={{
-                  height: '42px',
+                  height: '28px',
                   width: 'auto',
                   filter: isTransparent ? 'brightness(0) invert(1)' : 'none',
                   transition: 'filter 0.3s ease',

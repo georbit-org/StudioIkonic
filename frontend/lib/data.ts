@@ -10,7 +10,7 @@ export const SITE = {
   phone: '+91 98116 85628',
   phoneClean: '+919811685628',
   whatsapp: 'https://wa.me/919811685628',
-  email: 'shakirali1203@gmail.com',
+  email: 'contact@studioikonic.co',
   location: 'Sector 56, Gurgaon, Haryana',
   mapUrl: 'https://maps.google.com/?q=Sector+56,+Gurgaon',
   instagram: '#',

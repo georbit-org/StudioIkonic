@@ -1,11 +1,6 @@
-import { PROJECTS } from '@/lib/data';
 import EditProjectClient from './EditProjectClient';
 
-export const dynamicParams = false;
-
-export async function generateStaticParams() {
-  return PROJECTS.map((p) => ({ id: String(p.id) }));
-}
+export const dynamic = 'force-dynamic';
 
 export default async function AdminEditProjectPage({
   params,
