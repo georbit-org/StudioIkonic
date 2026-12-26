@@ -1,0 +1,78 @@
+name: CI — Build & Integration Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: studio_ikonic_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres_ci_password@localhost:5432/studio_ikonic_test?schema=public
+      ADMIN_SESSION_SECRET: ci-test-session-secret-at-least-32-chars
+      ADMIN_EMAIL: admin@iconicdesign.in
+      ADMIN_INITIAL_PASSWORD: ChangeMe123!
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client & TypeScript check
+        run: |
+          npx prisma generate
+          npx tsc --noEmit
+
+      - name: Build production Next.js bundle
+        run: npm run build
+
+      - name: Push Prisma schema & seed test database
+        run: |
+          npx prisma db push --accept-data-loss
+          npm run db:seed
+
+      - name: Run automated API & DB E2E test suite
+        run: |
+          npx next start -p 3005 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3005/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          TEST_BASE_URL=http://localhost:3005 npm run test:e2e
+          STATUS=$?
+          kill $SERVER_PID || true
+          exit $STATUS
