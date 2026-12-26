@@ -41,6 +41,9 @@ jobs:
     needs: build-and-push
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: read
 
     steps:
       - name: Deploy to GoDaddy VPS via SSH
@@ -52,6 +55,7 @@ jobs:
           script: |
             set -e
             cd /opt/studio-ikonic
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
             git pull origin main
             docker compose -f docker-compose.prod.yml pull app
             docker compose -f docker-compose.prod.yml run --rm app npx prisma db push
