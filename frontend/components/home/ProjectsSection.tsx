@@ -32,8 +32,17 @@ export default function ProjectsSection() {
 
   const [activeFilter, setActiveFilter] = useState('All');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isMobile, setIsMobile] = useState(false);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [modalShowSlider, setModalShowSlider] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   const filtered = activeFilter === 'All'
     ? FEATURED_PROJECTS
@@ -144,16 +153,19 @@ export default function ProjectsSection() {
         <div className="accordion-strip">
           {filtered.map((project, i) => {
             const isActive = activeIndex === i;
+            const showExpanded = isMobile || isActive;
 
             return (
               <div
                 key={project.id}
-                onMouseEnter={() => setActiveIndex(i)}
+                onMouseEnter={() => {
+                  if (!isMobile) setActiveIndex(i);
+                }}
                 onClick={() => {
                   setActiveIndex(i);
                   setSelectedProject(project);
                 }}
-                className={`accordion-pane ${isActive ? 'is-active' : ''}`}
+                className={`accordion-pane ${showExpanded ? 'is-active' : ''}`}
               >
                 {/* Background Photo */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -166,9 +178,9 @@ export default function ProjectsSection() {
                     width: '100%',
                     height: '100%',
                     objectFit: 'cover',
-                    filter: isActive ? 'brightness(0.95)' : 'brightness(0.6)',
+                    filter: showExpanded ? 'brightness(0.95)' : 'brightness(0.6)',
                     transition: 'filter 0.4s ease, transform 0.6s ease',
-                    transform: isActive ? 'scale(1.03)' : 'scale(1)',
+                    transform: showExpanded ? 'scale(1.03)' : 'scale(1)',
                   }}
                 />
 
@@ -177,7 +189,7 @@ export default function ProjectsSection() {
                   style={{
                     position: 'absolute',
                     inset: 0,
-                    background: isActive
+                    background: showExpanded
                       ? 'linear-gradient(to top, rgba(6,15,31,0.95) 0%, rgba(6,15,31,0.35) 55%, rgba(6,15,31,0.2) 100%)'
                       : 'linear-gradient(to top, rgba(6,15,31,0.85) 0%, rgba(6,15,31,0.4) 100%)',
                     zIndex: 2,
@@ -186,8 +198,8 @@ export default function ProjectsSection() {
                   }}
                 />
 
-                {/* ── Active State Content (Only Visible when Hovered / Active) ── */}
-                {isActive ? (
+                {/* ── Active State Content (Only Visible when Hovered / Active or Mobile Slide) ── */}
+                {showExpanded ? (
                   <>
                     {/* Top Row: Clean Category Badge (Left) + Expand Icon (Right) */}
                     <div
@@ -732,16 +744,22 @@ export default function ProjectsSection() {
           .accordion-strip {
             overflow-x: auto;
             scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
             padding-bottom: 0.5rem;
-            height: 420px !important;
+            height: 410px !important;
+            gap: 0.9rem !important;
           }
-          .accordion-pane {
-            flex: none !important;
-            width: 60px !important;
-            scroll-snap-align: start;
+          .accordion-strip::-webkit-scrollbar {
+            display: none;
           }
+          .accordion-pane,
           .accordion-pane.is-active {
-            width: min(280px, calc(100vw - 3rem)) !important;
+            flex: 0 0 auto !important;
+            width: min(310px, calc(100vw - 3.5rem)) !important;
+            min-width: unset !important;
+            scroll-snap-align: start;
           }
         }
       `}</style>

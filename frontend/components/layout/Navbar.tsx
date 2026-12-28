@@ -85,9 +85,10 @@ export default function Navbar() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '0 clamp(1.5rem, 4vw, 3.5rem)',
+            padding: '0 clamp(1rem, 4vw, 3.5rem)',
             height: '78px',
             maxWidth: '100%',
+            gap: '0.75rem',
           }}
         >
           {/* LEFT: Logo (+ back button on subpages) */}
@@ -115,11 +116,12 @@ export default function Navbar() {
               </button>
             )}
 
-            <Link href="/" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+            <Link href="/" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/logo_transparent.png"
                 alt="Studio Ikonic"
+                className="nav-logo-img"
                 style={{
                   height: '28px',
                   width: 'auto',
@@ -131,7 +133,7 @@ export default function Navbar() {
           </div>
 
           {/* RIGHT-CENTER: Enlarged Nav buttons + Call icon + Admin icon */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(1.5rem, 3.5vw, 3.25rem)' }}>
+          <div className="nav-right-group" style={{ display: 'flex', alignItems: 'center', gap: 'clamp(1.5rem, 3.5vw, 3.25rem)' }}>
             <nav className="nav-desktop">
               <ul
                 style={{
@@ -170,7 +172,7 @@ export default function Navbar() {
               </ul>
             </nav>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div className="nav-action-icons" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               {/* Call icon */}
               <a
                 href={`tel:${phoneClean}`}
@@ -328,11 +330,17 @@ export default function Navbar() {
         @media (max-width: 960px) {
           .nav-desktop { display: none !important; }
           .menu-btn { display: flex !important; }
+          .nav-right-group { gap: 0.6rem !important; }
+          .nav-action-icons { gap: 0.6rem !important; }
+          .nav-logo-img { height: 22px !important; }
         }
         @media (max-width: 480px) {
+          .nav-logo-img { height: 16px !important; }
+          .nav-right-group { gap: 0.5rem !important; }
+          .nav-action-icons { gap: 0.5rem !important; }
           .nav-call-btn, .nav-admin-btn {
-            width: 36px !important;
-            height: 36px !important;
+            width: 34px !important;
+            height: 34px !important;
           }
         }
       `}</style>
