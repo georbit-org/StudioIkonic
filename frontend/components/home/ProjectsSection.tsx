@@ -145,6 +145,7 @@ export default function ProjectsSection() {
 
       {/* ── 100% Full-Width Horizontal Accordion Gallery ── */}
       <div
+        className="accordion-outer-wrap"
         style={{
           width: '100%',
           padding: '0 clamp(1.5rem, 4vw, 4rem)',
@@ -741,14 +742,18 @@ export default function ProjectsSection() {
         }
 
         @media (max-width: 640px) {
+          .accordion-outer-wrap {
+            padding: 0 !important;
+          }
           .accordion-strip {
             overflow-x: auto;
             scroll-snap-type: x mandatory;
+            scroll-padding-left: 1.25rem;
             -webkit-overflow-scrolling: touch;
             scrollbar-width: none;
             -ms-overflow-style: none;
-            padding-bottom: 0.5rem;
-            height: 410px !important;
+            padding: 0 1.25rem 1.25rem !important;
+            height: 430px !important;
             gap: 0.9rem !important;
           }
           .accordion-strip::-webkit-scrollbar {
@@ -757,9 +762,10 @@ export default function ProjectsSection() {
           .accordion-pane,
           .accordion-pane.is-active {
             flex: 0 0 auto !important;
-            width: min(310px, calc(100vw - 3.5rem)) !important;
+            width: min(310px, calc(100vw - 3rem)) !important;
             min-width: unset !important;
             scroll-snap-align: start;
+            box-shadow: 0 8px 20px rgba(15, 30, 60, 0.12) !important;
           }
         }
       `}</style>
